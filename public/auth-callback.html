@@ -151,7 +151,7 @@
           // ou diretamente na Web sem popup. Vamos usar o protocolo customizado da APP nativa para passar a sessão
           const session = data.session;
           if (session && session.access_token && session.refresh_token) {
-            const deepLinkUrl = `com.kizombatok.angolavibe://oauth-callback#access_token=${session.access_token}&refresh_token=${session.refresh_token}`;
+            const deepLinkUrl = `com.aistudio.angochat.kxsmpq://oauth-callback#access_token=${session.access_token}&refresh_token=${session.refresh_token}`;
             console.log(">>> [OAuth Callback] Redirecionando para a APP nativa via Deep Link:", deepLinkUrl);
             
             window.location.href = deepLinkUrl;

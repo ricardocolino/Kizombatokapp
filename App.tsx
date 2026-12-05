@@ -490,11 +490,11 @@ const App: React.FC = () => {
     document.addEventListener('pagehide', handleVisibilityChange);
 
     // Try opening via Custom URL scheme or Android Intents
-    const appScheme = 'com.kizombatok.angolavibe://open';
+    const appScheme = 'com.aistudio.angochat.kxsmpq://open';
     const isAndroid = /Android/i.test(navigator.userAgent);
 
     if (isAndroid) {
-      window.location.href = 'intent://open#Intent;scheme=com.kizombatok.angolavibe;package=com.kizombatok.angolavibe;end';
+      window.location.href = 'intent://open#Intent;scheme=com.aistudio.angochat.kxsmpq;package=com.aistudio.angochat.kxsmpq;end';
     } else {
       window.location.href = appScheme;
     }
@@ -1218,7 +1218,7 @@ const App: React.FC = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="bg-purple-600 hover:bg-purple-500 text-white text-[9px] font-bold uppercase tracking-wider px-3 py-1.5 rounded-full transition-all active:scale-[0.98] flex items-center gap-1"
-                onClick={() => alert('A iniciar o download do ficheiro de instalação APK (com.kizombatok.angolavibe). Aguarda um momento...')}
+                onClick={() => alert('A iniciar o download do ficheiro de instalação APK (com.aistudio.angochat.kxsmpq). Aguarda um momento...')}
               >
                 <Download size={10} />
                 Baixar APK
@@ -1346,7 +1346,7 @@ const App: React.FC = () => {
                   className="mt-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-bold py-2.5 px-3 rounded-xl text-center flex items-center justify-center gap-2 hover:from-purple-500 hover:to-indigo-500 active:scale-[0.98] transition-all text-[11px] uppercase tracking-wider"
                   onClick={() => {
                     // Direct simulated APK generation logic or alert
-                    alert('A iniciar o download do ficheiro de instalação APK (com.kizombatok.angolavibe). Aguarda um momento...');
+                    alert('A iniciar o download do ficheiro de instalação APK (com.aistudio.angochat.kxsmpq). Aguarda um momento...');
                   }}
                 >
                   <Download size={13} />
@@ -1387,7 +1387,7 @@ const App: React.FC = () => {
 
             {/* Display technical package name in small subtle letters */}
             <div className="mt-4 text-[9px] font-mono text-zinc-600 uppercase tracking-widest text-center">
-              ID: com.kizombatok.angolavibe
+              ID: com.aistudio.angochat.kxsmpq
             </div>
           </div>
         </div>

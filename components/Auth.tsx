@@ -13,11 +13,11 @@ const Auth: React.FC = () => {
   const [showWebPrompt, setShowWebPrompt] = useState(false);
 
   const handleOpenAppWeb = () => {
-    const appScheme = 'com.kizombatok.angolavibe://open';
+    const appScheme = 'com.aistudio.angochat.kxsmpq://open';
     const isAndroid = /Android/i.test(navigator.userAgent);
 
     if (isAndroid) {
-      window.location.href = 'intent://open#Intent;scheme=com.kizombatok.angolavibe;package=com.kizombatok.angolavibe;end';
+      window.location.href = 'intent://open#Intent;scheme=com.aistudio.angochat.kxsmpq;package=com.aistudio.angochat.kxsmpq;end';
     } else {
       window.location.href = appScheme;
     }
@@ -162,7 +162,7 @@ const Auth: React.FC = () => {
                   href="https://cdn.angochat.ao/angochat/angochat.apk"
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => alert('A iniciar o download do ficheiro de instalação APK (com.kizombatok.angolavibe). Aguarda um momento...')}
+                  onClick={() => alert('A iniciar o download do ficheiro de instalação APK (com.aistudio.angochat.kxsmpq). Aguarda um momento...')}
                   className="w-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-100 py-4 px-5 rounded-full font-bold text-sm tracking-wide transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
                 >
                   <Download size={15} />
@@ -186,7 +186,7 @@ const Auth: React.FC = () => {
 
             <div className="mt-8 flex items-center gap-3">
               <div className="text-[10px] font-mono text-zinc-600 uppercase tracking-widest bg-zinc-950 border border-zinc-900 py-1.5 px-3 rounded-full">
-                ID: com.kizombatok.angolavibe
+                ID: com.aistudio.angochat.kxsmpq
               </div>
             </div>
           </div>
