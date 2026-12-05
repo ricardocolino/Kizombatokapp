@@ -159,10 +159,9 @@ const Auth: React.FC = () => {
                 </button>
 
                 <a
-                  href="https://cdn.angochat.ao/angochat/angochat.apk"
+                  href="https://angochat.ao/"
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => alert('A iniciar o download do ficheiro de instalação APK (com.aistudio.angochat.kxsmpq). Aguarda um momento...')}
                   className="w-full bg-zinc-900 border border-zinc-800 hover:bg-zinc-800 text-zinc-100 py-4 px-5 rounded-full font-bold text-sm tracking-wide transition-all transform hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center gap-2"
                 >
                   <Download size={15} />
