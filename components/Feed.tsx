@@ -655,9 +655,13 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
     };
   }, [loading, posts, loadNextBatchOfVideos]);
 
-  const toggleMute = () => {
-    setIsMuted(!isMuted);
-  };
+  const toggleMute = React.useCallback(() => {
+    setIsMuted(prev => !prev);
+  }, []);
+
+  const forceMute = React.useCallback(() => {
+    setIsMuted(true);
+  }, []);
 
   if (loading) {
     return (
@@ -815,6 +819,7 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
                 onNavigateToProfile={onNavigateToProfile} 
                 isMuted={isMuted}
                 onToggleMute={toggleMute}
+                onForceMute={forceMute}
                 onRequireAuth={onRequireAuth}
                 onViewStories={onViewStories}
                 isPaused={isPaused || showExternalUrl || showGameIntro}

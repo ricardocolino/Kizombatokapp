@@ -37,13 +37,6 @@ app.use("/api", (req, _res, next) => {
   next();
 });
 
-// Necessário para FFmpeg.wasm (SharedArrayBuffer)
-app.use((_req, res, next) => {
-  res.header("Cross-Origin-Opener-Policy", "same-origin");
-  res.header("Cross-Origin-Embedder-Policy", "require-corp");
-  next();
-});
-
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 

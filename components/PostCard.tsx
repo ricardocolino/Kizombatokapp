@@ -19,6 +19,7 @@ interface PostCardProps {
   onNavigateToProfile: (userId: string, action?: string) => void;
   isMuted: boolean;
   onToggleMute: () => void;
+  onForceMute?: () => void;
   onRequireAuth?: () => void;
   onViewStories?: (userId: string, allUserIds?: string[]) => void;
   isPaused?: boolean;
@@ -40,6 +41,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
   onNavigateToProfile, 
   isMuted, 
   onToggleMute, 
+  onForceMute,
   onRequireAuth,
   onViewStories,
   isPaused,
@@ -49,6 +51,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
   const { t } = useTranslation();
   const [isPlaying, setIsPlaying] = useState(false);
   const [isManuallyPaused, setIsManuallyPaused] = useState(false);
+  const [autoplayBlocked, setAutoplayBlocked] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [videoError, setVideoError] = useState(false);
   const [uiVisible, setUiVisible] = useState(false);
@@ -89,6 +92,21 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
 
   const [isNearScreen, setIsNearScreen] = useState(false);
   const [isFullyVisible, setIsFullyVisible] = useState(false);
+  const isFullyVisibleRef = useRef(false);
+  const isPausedRef = useRef(!!isPaused);
+  const isMutedRef = useRef(isMuted);
+
+  useEffect(() => {
+    isFullyVisibleRef.current = isFullyVisible;
+  }, [isFullyVisible]);
+
+  useEffect(() => {
+    isPausedRef.current = !!isPaused;
+  }, [isPaused]);
+
+  useEffect(() => {
+    isMutedRef.current = isMuted;
+  }, [isMuted]);
 
   const formatPublishedTime = (dateStr: string) => {
     if (!dateStr) return '';
@@ -334,7 +352,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
 
   useEffect(() => {
     setVideoError(false);
-    setIsLoading(true);
+    setAutoplayBlocked(false);
     setIsPlaying(false);
     
     const video = videoRef.current;
@@ -349,6 +367,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
     }
 
     if (optimizedUrl && isNearScreen) {
+      setIsLoading(true);
       if (optimizedUrl.toLowerCase().includes('.m3u8')) {
         if (Hls.isSupported()) {
           const hls = new Hls({
@@ -360,6 +379,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           hlsRef.current = hls;
           
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            setIsLoading(false);
             setTimeout(() => {
               try {
                 if (previousTime > 0 && videoRef.current) {
@@ -368,8 +388,8 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
               } catch (err) {
                 console.warn("Could not restore HLS currentTime:", err);
               }
-              if (isFullyVisible && !isPaused && videoRef.current) {
-                videoRef.current.play().catch(() => {});
+              if (isFullyVisibleRef.current && !isPausedRef.current) {
+                handlePlay();
               }
             }, 50);
           });
@@ -385,6 +405,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
                   break;
                 default:
                   setVideoError(true);
+                  setIsLoading(false);
                   hls.destroy();
                   break;
               }
@@ -392,21 +413,31 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           });
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           video.src = optimizedUrl;
-          setTimeout(() => {
-            try {
-              if (previousTime > 0 && videoRef.current) {
-                videoRef.current.currentTime = previousTime;
+          const onNativeMetadata = () => {
+            setIsLoading(false);
+            setTimeout(() => {
+              try {
+                if (previousTime > 0 && videoRef.current) {
+                  videoRef.current.currentTime = previousTime;
+                }
+              } catch (err) {
+                console.warn("Could not restore HLS native currentTime:", err);
               }
-            } catch (err) {
-              console.warn("Could not restore HLS native currentTime:", err);
-            }
-          }, 50);
+              if (isFullyVisibleRef.current && !isPausedRef.current) {
+                handlePlay();
+              }
+            }, 50);
+            video.removeEventListener('loadedmetadata', onNativeMetadata);
+          };
+          video.addEventListener('loadedmetadata', onNativeMetadata);
+          video.load();
         }
       } else {
-        // Fallback to MP4
+        // MP4 or audio
         video.src = optimizedUrl;
         
         const onMetadata = () => {
+          setIsLoading(false);
           setTimeout(() => {
             try {
               if (previousTime > 0 && videoRef.current) {
@@ -415,17 +446,22 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             } catch (err) {
               console.warn("Could not restore MP4 currentTime:", err);
             }
-            if (isFullyVisible && !isPaused && videoRef.current) {
-              videoRef.current.play().catch(() => {});
+            if (isFullyVisibleRef.current && !isPausedRef.current) {
+              handlePlay();
             }
           }, 50);
           video.removeEventListener('loadedmetadata', onMetadata);
         };
         video.addEventListener('loadedmetadata', onMetadata);
         video.load();
+
+        return () => {
+          video.removeEventListener('loadedmetadata', onMetadata);
+        };
       }
     } else {
-      video.src = "";
+      setIsLoading(false);
+      video.removeAttribute('src');
       video.load();
     }
 
@@ -435,7 +471,8 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
         hlsRef.current = null;
       }
     };
-  }, [optimizedUrl, isNearScreen, isFullyVisible, isPaused]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [optimizedUrl, isNearScreen]);
 
   useEffect(() => {
     // Mostrar a UI com um pequeno delay para dar prioridade ao vídeo
@@ -529,26 +566,23 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
   }, [post.id, post.user_id]);
 
   const handlePlay = React.useCallback(() => {
-    if (videoRef.current && videoRef.current.paused) {
-      // Activa o som automaticamente ao dar autoplay, se estiver mutado
-      if (isMuted) {
-        onToggleMute();
-      }
+    const video = videoRef.current;
+    if (!video || !optimizedUrl) return;
 
-      // Se houve erro anterior, tentamos recarregar
-      if (videoError) {
-        setVideoError(false);
-        if (videoRef.current.readyState >= 1) {
-          videoRef.current.currentTime = 0;
-        }
-      }
+    if (videoError) {
+      setVideoError(false);
+      video.load();
+    }
 
-      // Prioridade máxima: Tentar reproduzir imediatamente
-      const playPromise = videoRef.current.play();
+    if (video.paused) {
+      video.muted = isMutedRef.current;
+      const playPromise = video.play();
       if (playPromise !== undefined) {
         playPromise.then(() => {
           setIsPlaying(true);
           setIsManuallyPaused(false);
+          setAutoplayBlocked(false);
+          setIsLoading(false);
           // Deferir o incremento de views para não competir com a reprodução inicial
           if (!viewCountedRef.current && !viewTimeoutRef.current) {
             viewTimeoutRef.current = setTimeout(() => {
@@ -557,16 +591,46 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             }, 2000);
           }
         }).catch((err) => {
-          // Se falhou por interrupção (ex: scroll rápido), não logamos como erro grave
-          if (err.name !== 'AbortError') {
+          if (err.name === 'AbortError') return;
+
+          // Se o navegador bloqueou autoplay com som, tentar automaticamente no mudo
+          if (err.name === 'NotAllowedError' && !video.muted) {
+            video.muted = true;
+            if (onForceMute) {
+              onForceMute();
+            } else if (!isMutedRef.current) {
+              onToggleMute();
+            }
+            video.play().then(() => {
+              setIsPlaying(true);
+              setIsManuallyPaused(false);
+              setAutoplayBlocked(false);
+              setIsLoading(false);
+              if (!viewCountedRef.current && !viewTimeoutRef.current) {
+                viewTimeoutRef.current = setTimeout(() => {
+                  incrementView();
+                  viewTimeoutRef.current = null;
+                }, 2000);
+              }
+            }).catch(() => {
+              setIsPlaying(false);
+              setIsLoading(false);
+              setAutoplayBlocked(true);
+            });
+            return;
+          }
+
+          if (err.name === 'NotAllowedError') {
+            setAutoplayBlocked(true);
+            setIsLoading(false);
+          } else {
             console.error("Playback failed:", err);
-            // Não marcamos videoError aqui para permitir novas tentativas ao scrollar
           }
           setIsPlaying(false);
         });
       }
     }
-  }, [videoError, incrementView, isMuted, onToggleMute]);
+  }, [optimizedUrl, videoError, incrementView, onForceMute, onToggleMute]);
 
   useEffect(() => {
     // Observer for "Near Screen" (Preloading)
@@ -1305,7 +1369,6 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           {isNearScreen && (
             <video
               ref={videoRef}
-              src={optimizedUrl}
               className={mediaType === 'video' ? `w-full h-full bg-black transition-all duration-300 ${showComments ? 'object-contain' : 'object-cover'} contrast-[1.05] saturate-[1.12] brightness-[1.02]` : "absolute pointer-events-none opacity-0 w-1 h-1"}
               style={mediaType === 'video' ? { 
                 filter: post.filter ? post.filter.split('|')[0] : undefined,
@@ -1330,6 +1393,9 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
                 setDuration(videoRef.current.duration);
               }
             }}
+            onLoadedData={() => {
+              setIsLoading(false);
+            }}
             onLoadStart={() => {
               if (mediaType === 'video') setIsLoading(true);
             }}
@@ -1338,6 +1404,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             }}
             onPlaying={() => {
               setIsPlaying(true);
+              setAutoplayBlocked(false);
               setIsLoading(false);
             }}
             onPause={() => setIsPlaying(false)}
@@ -1387,9 +1454,36 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           </div>
         )}
         
-        {isManuallyPaused && !isPlaying && !videoError && !isLoading && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black/10">
-            <Play size={64} className="text-white opacity-60" fill="white" />
+        {isLoading && mediaType === 'video' && !isPlaying && !videoError && !autoplayBlocked && !isManuallyPaused && (
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+            <Loader2 size={36} className="text-white/70 animate-spin" />
+          </div>
+        )}
+
+        {(isManuallyPaused || autoplayBlocked) && !isPlaying && !videoError && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/10 pointer-events-none">
+            <Play size={64} className="text-white opacity-70" fill="white" />
+          </div>
+        )}
+
+        {videoError && mediaType === 'video' && (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/60 z-20 gap-3">
+            <p className="text-xs font-bold text-zinc-300">Erro ao carregar vídeo</p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setVideoError(false);
+                if (videoRef.current && optimizedUrl) {
+                  videoRef.current.src = optimizedUrl;
+                  videoRef.current.load();
+                  handlePlay();
+                }
+              }}
+              className="px-4 py-2 bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold rounded-full transition-colors"
+            >
+              Tentar novamente
+            </button>
           </div>
         )}
 
