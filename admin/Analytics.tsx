@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../supabaseClient';
 import { 
-  Users, DollarSign, FileText, Film, Radio, 
+  Users, DollarSign, FileText, Film, 
   MessageSquare, Heart, AlertTriangle, RefreshCw, Loader2, 
   TrendingUp, BarChart3, Activity
 } from 'lucide-react';
@@ -16,8 +16,6 @@ interface AnalyticsData {
   total_posts: number;
   total_views: number;
   total_stories: number;
-  total_lives: number;
-  active_lives: number;
   total_comments: number;
   total_reactions: number;
   total_reports: number;
@@ -43,14 +41,12 @@ export const AdminAnalytics: React.FC = () => {
         // Fallback: Se a função SQL ainda não foi executada no Supabase, faz consultas diretas
         setSqlNotice(true);
         const [
-          usersRes, postsRes, storiesRes, livesRes, 
-          activeLivesRes, commentsRes, reactionsRes, reportsRes
+          usersRes, postsRes, storiesRes, 
+          commentsRes, reactionsRes, reportsRes
         ] = await Promise.all([
           supabase.from('profiles').select('balance', { count: 'exact' }),
           supabase.from('posts').select('views', { count: 'exact' }),
           supabase.from('stories').select('*', { count: 'exact', head: true }),
-          supabase.from('lives').select('*', { count: 'exact', head: true }),
-          supabase.from('lives').select('*', { count: 'exact', head: true }).eq('status', 'active'),
           supabase.from('comments').select('*', { count: 'exact', head: true }),
           supabase.from('reactions').select('*', { count: 'exact', head: true }),
           supabase.from('reports').select('*', { count: 'exact', head: true })
@@ -65,8 +61,6 @@ export const AdminAnalytics: React.FC = () => {
           total_posts: postsRes.count || 0,
           total_views: totalViews,
           total_stories: storiesRes.count || 0,
-          total_lives: livesRes.count || 0,
-          active_lives: activeLivesRes.count || 0,
           total_comments: commentsRes.count || 0,
           total_reactions: reactionsRes.count || 0,
           total_reports: reportsRes.count || 0
@@ -87,7 +81,6 @@ export const AdminAnalytics: React.FC = () => {
   const chartData = data ? [
     { name: 'Posts', value: data.total_posts },
     { name: 'Stories', value: data.total_stories },
-    { name: 'Lives', value: data.total_lives },
     { name: 'Comentários', value: data.total_comments },
     { name: 'Curtidas', value: data.total_reactions },
     { name: 'Denúncias', value: data.total_reports },
@@ -164,13 +157,6 @@ export const AdminAnalytics: React.FC = () => {
               value={data.total_stories} 
               icon={<Film className="w-5 h-5 text-pink-400" />} 
               bg="bg-pink-500/10 border-pink-500/20"
-            />
-            <MetricCard 
-              title="Lives Transmitidas" 
-              value={data.total_lives} 
-              subValue={`${data.active_lives} ao vivo agora`}
-              icon={<Radio className="w-5 h-5 text-red-400" />} 
-              bg="bg-red-500/10 border-red-500/20"
             />
             <MetricCard 
               title="Comentários" 

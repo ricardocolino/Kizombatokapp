@@ -20,11 +20,8 @@ import Onboarding from './components/Onboarding';
 import AudioDetailsPage from './components/AudioDetailsPage';
 import { uploadToR2 } from './services/uploadService';
 import { savePendingUpload, getPendingUploads, deletePendingUpload } from './services/uploadQueue';
-import LiveList from './components/LiveList';
-import LiveHost from './components/LiveHost';
-import LiveViewer from './components/LiveViewer';
 import AdminDashboard from './admin/Dashboard';
-import { Home, Compass, Radio, Bell, User as UserIcon, Download, ExternalLink, AlertCircle, Loader2 } from 'lucide-react';
+import { Home, Compass, Bell, User as UserIcon, Download, ExternalLink, AlertCircle, Loader2 } from 'lucide-react';
 import { appCache } from './services/cache';
 import { FeedFilter } from './types';
 
@@ -32,7 +29,6 @@ export enum Tab {
   HOME = 'home',
   DISCOVER = 'discover',
   CREATE = 'create',
-  LIVE = 'live',
   INBOX = 'inbox',
   PROFILE = 'profile',
   ADMIN = 'admin'
@@ -74,8 +70,6 @@ const App: React.FC = () => {
   const [targetPostId, setTargetPostId] = useState<string | null>(null);
   const [feedFilter, setFeedFilter] = useState<FeedFilter | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [activeLiveId, setActiveLiveId] = useState<string | null>(null);
-  const [isHosting, setIsHosting] = useState(false);
   const [homeRefreshTrigger, setHomeRefreshTrigger] = useState(0);
   const [uploadTask, setUploadTask] = useState<{ progress: number; active: boolean; error: string | null } | null>(null);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -747,17 +741,7 @@ const App: React.FC = () => {
         return;
       }
       
-      // 3. Live Host / Live Viewer
-      if (isHosting) {
-        setIsHosting(false);
-        return;
-      }
-      if (activeLiveId) {
-        setActiveLiveId(null);
-        return;
-      }
-      
-      // 4. Detalhes do Áudio / Música
+      // 3. Detalhes do Áudio / Música
       if (viewAudioPostId) {
         setViewAudioPostId(null);
         return;
@@ -803,8 +787,6 @@ const App: React.FC = () => {
   }, [
     viewingStoryUserId,
     viewingStatsUserId,
-    isHosting,
-    activeLiveId,
     viewAudioPostId,
     feedFilter,
     targetPostId,
@@ -1025,11 +1007,7 @@ const App: React.FC = () => {
               setAllUsersWithStories(allUserIds || [userId]);
             }
           }} 
-          onJoinLive={(liveId) => {
-            setActiveLiveId(liveId);
-            setIsHosting(false);
-          }}
-          isPaused={!!viewingStoryUserId || !!viewingStatsUserId || !!activeLiveId || isHosting}
+          isPaused={!!viewingStoryUserId || !!viewingStatsUserId}
         />;
       case Tab.DISCOVER:
         return <Discovery 
@@ -1045,10 +1023,6 @@ const App: React.FC = () => {
             setActiveTab(Tab.HOME); 
           }} 
           onBackgroundUpload={handleBackgroundUpload}
-          onStartLive={() => {
-            setIsHosting(true);
-            setActiveLiveId(null);
-          }}
           initialType={isCreatingStory ? 'story' : 'post'}
           dubbingMp3Url={dubbingMp3Url}
           dubbedFromId={dubbedFromId}
@@ -1057,14 +1031,6 @@ const App: React.FC = () => {
             setDubbedFromId(null);
           }}
           isUploading={!!(uploadTask && uploadTask.active)}
-        />;
-      case Tab.LIVE:
-        return <LiveList 
-          currentUser={user}
-          onJoinLive={(liveId) => {
-            setActiveLiveId(liveId);
-            setIsHosting(false);
-          }}
         />;
       case Tab.INBOX:
         return (
@@ -1179,22 +1145,6 @@ const App: React.FC = () => {
         />
       )}
 
-      {isHosting && user && (
-        <LiveHost 
-          currentUser={user} 
-          onClose={() => setIsHosting(false)} 
-        />
-      )}
-
-      {activeLiveId && user && (
-        <LiveViewer 
-          liveId={activeLiveId} 
-          currentUser={user} 
-          onClose={() => setActiveLiveId(null)} 
-          onNavigateToProfile={handleNavigateToProfile}
-        />
-      )}
-
       {showOnboarding && user && (
         <Onboarding 
           userId={user.id} 
@@ -1278,12 +1228,6 @@ const App: React.FC = () => {
             <div className="w-12 h-9 bg-zinc-600 rounded-xl flex items-center justify-center text-white shadow-[0_0_15px_rgba(113,113,122,0.3)] group-active:scale-90 transition-all border border-white/10">
               <span className="text-2xl font-black tracking-wide select-none">+</span>
             </div>
-          </button>
-          <button 
-            onClick={() => { setActiveTab(Tab.LIVE); }}
-            className={`flex items-center justify-center transition-all outline-none ${activeTab === Tab.LIVE ? 'text-white scale-110' : 'text-zinc-600 hover:text-white'}`}
-          >
-            <Radio size={26} strokeWidth={activeTab === Tab.LIVE ? 2.5 : 2} />
           </button>
           <button 
             onClick={() => { setActiveTab(Tab.INBOX); }}
