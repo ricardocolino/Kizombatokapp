@@ -352,22 +352,44 @@ const Discovery: React.FC<DiscoveryProps> = ({ onNavigateToPost, onNavigateToPro
                               )}
                             </div>
                           </div>
-                          {(post.media_type || 'video') === 'video' ? (
-                            <video 
-                              src={parseMediaUrl(post.media_url)} 
-                              className="w-full h-full object-cover pointer-events-none" 
-                              muted 
-                              playsInline 
-                              preload="none"
-                              poster={post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : undefined}
-                            />
-                          ) : (
-                            <img 
-                              src={parseMediaUrl((post.media_type === 'image' && post.media_url) ? post.media_url : (post.thumbnail_url || ''))} 
-                              className="w-full h-full object-cover pointer-events-none" 
-                              alt="" 
-                            />
-                          )}
+                          {(() => {
+                            const thumbUrl = post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : '';
+                            if ((post.media_type || 'video') === 'video') {
+                              if (thumbUrl) {
+                                return (
+                                  <img 
+                                    src={thumbUrl} 
+                                    className="w-full h-full object-cover pointer-events-none" 
+                                    loading="lazy"
+                                    alt="" 
+                                  />
+                                );
+                              }
+                              const videoSrc = parseMediaUrl(post.media_url);
+                              return (
+                                <video 
+                                  src={videoSrc ? `${videoSrc}#t=0.1` : undefined} 
+                                  className="w-full h-full object-cover pointer-events-none" 
+                                  muted 
+                                  playsInline 
+                                  preload="metadata"
+                                />
+                              );
+                            }
+                            const imgUrl = parseMediaUrl((post.media_type === 'image' && post.media_url) ? post.media_url : (post.thumbnail_url || ''));
+                            return imgUrl ? (
+                              <img 
+                                src={imgUrl} 
+                                className="w-full h-full object-cover pointer-events-none" 
+                                loading="lazy"
+                                alt="" 
+                              />
+                            ) : (
+                              <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-800/50 text-zinc-600">
+                                <Layers size={20} />
+                              </div>
+                            );
+                          })()}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10 group-hover:from-black/15 transition-colors duration-300" />
                         </>
                       ) : (
@@ -448,22 +470,44 @@ const Discovery: React.FC<DiscoveryProps> = ({ onNavigateToPost, onNavigateToPro
                               )}
                             </div>
                           </div>
-                          {(post.media_type || 'video') === 'video' ? (
-                            <video 
-                              src={parseMediaUrl(post.media_url)} 
-                              className="w-full h-full object-cover pointer-events-none" 
-                              muted 
-                              playsInline 
-                              preload="none"
-                              poster={post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : undefined}
-                            />
-                          ) : (
-                            <img 
-                              src={parseMediaUrl((post.media_type === 'image' && post.media_url) ? post.media_url : (post.thumbnail_url || ''))} 
-                              className="w-full h-full object-cover pointer-events-none" 
-                              alt="" 
-                            />
-                          )}
+                          {(() => {
+                            const thumbUrl = post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : '';
+                            if ((post.media_type || 'video') === 'video') {
+                              if (thumbUrl) {
+                                return (
+                                  <img 
+                                    src={thumbUrl} 
+                                    className="w-full h-full object-cover pointer-events-none" 
+                                    loading="lazy"
+                                    alt="" 
+                                  />
+                                );
+                              }
+                              const videoSrc = parseMediaUrl(post.media_url);
+                              return (
+                                <video 
+                                  src={videoSrc ? `${videoSrc}#t=0.1` : undefined} 
+                                  className="w-full h-full object-cover pointer-events-none" 
+                                  muted 
+                                  playsInline 
+                                  preload="metadata"
+                                />
+                              );
+                            }
+                            const imgUrl = parseMediaUrl((post.media_type === 'image' && post.media_url) ? post.media_url : (post.thumbnail_url || ''));
+                            return imgUrl ? (
+                              <img 
+                                src={imgUrl} 
+                                className="w-full h-full object-cover pointer-events-none" 
+                                loading="lazy"
+                                alt="" 
+                              />
+                            ) : (
+                              <div className="w-full h-full flex flex-col items-center justify-center bg-zinc-800/50 text-zinc-600">
+                                <Layers size={20} />
+                              </div>
+                            );
+                          })()}
                           <div className="absolute inset-0 bg-gradient-to-t from-black/25 via-transparent to-black/10 group-hover:from-black/15 transition-colors duration-300" />
                         </>
                       ) : (

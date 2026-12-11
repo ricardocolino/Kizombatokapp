@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../supabaseClient';
 import { Post, FeedFilter } from '../types';
 import { ArrowLeft, Loader2, Music } from 'lucide-react';
+import { parseMediaUrl } from '../services/mediaUtils';
 
 interface AudioDetailsPageProps {
   postId: string;
@@ -163,7 +164,7 @@ const AudioDetailsPage: React.FC<AudioDetailsPageProps> = ({
           <div className="w-[64px] h-[64px] rounded-full bg-zinc-100 border border-zinc-200 relative overflow-hidden shrink-0">
             {originalPost.profiles?.avatar_url ? (
               <img
-                src={originalPost.profiles.avatar_url}
+                src={parseMediaUrl(originalPost.profiles.avatar_url)}
                 alt="Audio Creator"
                 className="w-full h-full object-cover"
                 referrerPolicy="no-referrer"
@@ -242,7 +243,7 @@ const AudioDetailsPage: React.FC<AudioDetailsPageProps> = ({
                   className="aspect-[3/4] relative bg-zinc-50 border border-zinc-150 rounded-2xl overflow-hidden group shadow-sm hover:border-purple-400 hover:shadow-md transition-all cursor-pointer"
                 >
                   <img
-                    src={item.thumbnail_url || item.media_url || ''}
+                    src={parseMediaUrl(item.thumbnail_url || item.media_url || '')}
                     alt={item.content || "Dub"}
                     className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                     loading="lazy"
@@ -266,7 +267,7 @@ const AudioDetailsPage: React.FC<AudioDetailsPageProps> = ({
                       }}
                     >
                       <img
-                        src={item.profiles?.avatar_url || ''}
+                        src={parseMediaUrl(item.profiles?.avatar_url || '')}
                         alt="@username"
                         className="w-full h-full object-cover"
                         referrerPolicy="no-referrer"

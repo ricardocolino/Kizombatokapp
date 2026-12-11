@@ -1496,22 +1496,44 @@ const ProfileView: React.FC<ProfileViewProps> = ({
                       )}
                     </div>
                   </div>
-                   {(post.media_type || 'video') === 'video' ? (
-                    <video 
-                      src={parseMediaUrl(post.media_url)} 
-                      className="w-full h-full object-cover" 
-                      muted 
-                      playsInline 
-                      preload="none"
-                      poster={post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : undefined} 
-                    />
-                  ) : (
-                    <img 
-                      src={parseMediaUrl((post.media_type === 'image' && post.media_url) ? post.media_url : (post.thumbnail_url || ''))} 
-                      className="w-full h-full object-cover" 
-                      alt=""
-                    />
-                  )}
+                   {(() => {
+                    const thumbUrl = post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : '';
+                    if ((post.media_type || 'video') === 'video') {
+                      if (thumbUrl) {
+                        return (
+                          <img 
+                            src={thumbUrl} 
+                            className="w-full h-full object-cover" 
+                            loading="lazy"
+                            alt="" 
+                          />
+                        );
+                      }
+                      const videoSrc = parseMediaUrl(post.media_url);
+                      return (
+                        <video 
+                          src={videoSrc ? `${videoSrc}#t=0.1` : undefined} 
+                          className="w-full h-full object-cover pointer-events-none" 
+                          muted 
+                          playsInline 
+                          preload="metadata"
+                        />
+                      );
+                    }
+                    const imgUrl = parseMediaUrl((post.media_type === 'image' && post.media_url) ? post.media_url : (post.thumbnail_url || ''));
+                    return imgUrl ? (
+                      <img 
+                        src={imgUrl} 
+                        className="w-full h-full object-cover" 
+                        loading="lazy"
+                        alt=""
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center bg-zinc-100 text-zinc-400">
+                        <Layers size={20} />
+                      </div>
+                    );
+                  })()}
                   <div className="absolute bottom-1.5 left-2 flex items-center gap-1 text-[9px] font-bold text-white drop-shadow-sm">
                     <span className="text-[7px]">▶</span> {post.views}
                   </div>
