@@ -6,14 +6,6 @@
  */
 export function parseMediaUrl(mediaUrl: string | null | undefined): string {
   if (!mediaUrl) return '';
-  
-  // If it's already a valid URL (starts with http), return it
-  if (mediaUrl.startsWith('http')) {
-    // But check if it's a JSON string that happens to start with http (unlikely but possible)
-    if (!mediaUrl.startsWith('["') && !mediaUrl.startsWith('{"')) {
-      return mediaUrl;
-    }
-  }
 
   try {
     if (mediaUrl.startsWith('[') && mediaUrl.endsWith(']')) {

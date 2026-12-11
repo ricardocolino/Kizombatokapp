@@ -443,7 +443,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           };
         }
       } else {
-        // MP4 or audio
+        // MP4 or audio (src is bound declaratively on <video> for MP4; ensure it's loaded & ready listener attached)
         if (video.getAttribute('src') !== optimizedUrl) {
           video.src = optimizedUrl;
           video.load();
@@ -461,16 +461,14 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           if (isFullyVisibleRef.current && !isPausedRef.current && !isManuallyPausedRef.current) {
             handlePlay();
           }
-          video.removeEventListener('loadedmetadata', onReady);
-          video.removeEventListener('canplay', onReady);
         };
 
         if (video.readyState >= 1) {
           onReady();
-        } else {
-          video.addEventListener('loadedmetadata', onReady);
-          video.addEventListener('canplay', onReady);
         }
+
+        video.addEventListener('loadedmetadata', onReady);
+        video.addEventListener('canplay', onReady);
 
         return () => {
           video.removeEventListener('loadedmetadata', onReady);
@@ -592,11 +590,10 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
       video.load();
     }
 
-    if (!video.paused && !video.ended) {
-      if (video.readyState >= 2) {
-        setIsPlaying(true);
-        setIsLoading(false);
-      }
+    if (!video.paused && !video.ended && video.readyState >= 2) {
+      setIsPlaying(true);
+      setIsLoading(false);
+      setAutoplayBlocked(false);
       return;
     }
 
@@ -1282,7 +1279,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
       if (mediaType !== 'video' && !optimizedUrl) {
         // Se for post simples sem som, não há ação de reprodução
         clickTimeoutRef.current = null;
-      } else if (!isPlaying) {
+      } else if (!isPlaying || (videoRef.current?.paused ?? true)) {
         // Start playback synchronously on user gesture so mobile/Safari allows playback
         setIsManuallyPaused(false);
         isManuallyPausedRef.current = false;
@@ -1409,6 +1406,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
 
           <video
             ref={videoRef}
+            src={optimizedUrl && !optimizedUrl.toLowerCase().includes('.m3u8') ? optimizedUrl : undefined}
             className={mediaType === 'video' ? `w-full h-full bg-black transition-all duration-300 ${showComments ? 'object-contain' : 'object-cover'} contrast-[1.05] saturate-[1.12] brightness-[1.02]` : "absolute pointer-events-none opacity-0 w-1 h-1"}
             style={mediaType === 'video' ? { 
               filter: post.filter ? post.filter.split('|')[0] : undefined,
@@ -1469,29 +1467,6 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             }}
             poster={post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : undefined}
           />
-
-          {/* Placeholder/Poster for videos when not near or loading */}
-          {post.thumbnail_url && mediaType === 'video' && (
-            <div 
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                opacity: isPlaying ? 0 : 1,
-                transition: 'opacity 0.15s ease-in-out'
-              }}
-            >
-               <img 
-                 src={parseMediaUrl(post.thumbnail_url)} 
-                 className={`w-full h-full transition-all duration-300 ${showComments ? 'object-contain' : 'object-cover'} contrast-[1.05] saturate-[1.12] brightness-[1.02]`}
-                 alt=""
-                 style={{
-                   imageRendering: 'high-quality',
-                   transform: 'translate3d(0,0,0)',
-                   WebkitBackfaceVisibility: 'hidden',
-                   backfaceVisibility: 'hidden',
-                 }}
-               />
-            </div>
-          )}
 
         {/* Text Overlay */}
         {post.text_overlay && (
