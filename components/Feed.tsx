@@ -13,7 +13,6 @@ interface FeedProps {
   onNavigateToProfile: (userId: string, action?: string) => void;
   onRequireAuth?: () => void;
   onViewStories?: (userId: string, allUserIds?: string[]) => void;
-  onJoinLive?: (liveId: string) => void;
   initialPostId?: string | null;
   isPaused?: boolean;
   feedFilter?: FeedFilter | null;
@@ -30,12 +29,11 @@ export interface PostMetadata {
   liked: boolean;
   reposted: boolean;
   hasStories: boolean;
-  isLive?: string | null; // returns liveId if live
   isFollowing: boolean;
   isOwnPost: boolean;
 }
 
-const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewStories, onJoinLive, initialPostId, isPaused, feedFilter, onClearFilter, refreshTrigger, onDub, onViewAudio }) => {
+const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewStories, initialPostId, isPaused, feedFilter, onClearFilter, refreshTrigger, onDub, onViewAudio }) => {
   const { t } = useTranslation();
   const [posts, setPosts] = useState<Post[]>([]);
   const [activeIndex, setActiveIndex] = useState<number>(0);
@@ -190,57 +188,66 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
     }
   }, []);
 
-  // Intersection Observer to track active post index
+  // Sync activeIndex via IntersectionObserver (root = scrollContainer) + scroll position fallback
+  const updateActiveIndex = React.useCallback((index: number) => {
+    setActiveIndex(prev => (prev === index ? prev : index));
+
+    if (lastViewedIndexRef.current !== index) {
+      lastViewedIndexRef.current = index;
+      videoScrollCountRef.current += 1;
+      console.log(`>>> [InAppBrowser] Vídeo visto: ${videoScrollCountRef.current}/10`);
+      if (videoScrollCountRef.current >= 10) {
+        videoScrollCountRef.current = 0;
+        console.log(">>> [InAppBrowser] Atingiu 10 vídeos! Disparando publicidade...");
+        triggerAdvertisement();
+      }
+    }
+
+    if (sessionLoaded && !user) {
+      viewedIndices.current.add(index);
+      if (viewedIndices.current.size > 3 && onRequireAuth) {
+        onRequireAuth();
+      }
+    }
+  }, [sessionLoaded, user, onRequireAuth, triggerAdvertisement]);
+
   useEffect(() => {
+    if (loading || posts.length === 0 || !scrollContainerRef.current) return;
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
             const index = Number(entry.target.getAttribute('data-index'));
             if (!isNaN(index)) {
-              setActiveIndex(index);
-              // A cada 10 vídeos, apresentar a publicidade
-              if (lastViewedIndexRef.current !== index) {
-                lastViewedIndexRef.current = index;
-                videoScrollCountRef.current += 1;
-                console.log(`>>> [InAppBrowser] Vídeo visto: ${videoScrollCountRef.current}/10`);
-                if (videoScrollCountRef.current >= 10) {
-                  videoScrollCountRef.current = 0;
-                  console.log(">>> [InAppBrowser] Atingiu 10 vídeos! Disparando publicidade...");
-                  triggerAdvertisement();
-                }
-              }
-
-              // Se o usuário não tiver logado depois de 3 vídeos ir a página de login automaticamente
-              if (sessionLoaded && !user) {
-                viewedIndices.current.add(index);
-                if (viewedIndices.current.size > 3) {
-                  if (onRequireAuth) {
-                    onRequireAuth();
-                    return;
-                  }
-                }
-              }
+              updateActiveIndex(index);
             }
           }
         });
       },
-      { 
-        threshold: 0.6 
+      {
+        root: scrollContainerRef.current,
+        threshold: 0.6
       }
     );
 
-    // Observe all post items - using a short delay to ensure DOM is ready
-    const timer = setTimeout(() => {
-      const items = document.querySelectorAll('.feed-item[data-index]');
-      items.forEach(item => observer.observe(item));
-    }, 1000);
+    const items = scrollContainerRef.current.querySelectorAll('.feed-item[data-index]');
+    items.forEach(item => observer.observe(item));
 
     return () => {
       observer.disconnect();
-      clearTimeout(timer);
     };
-  }, [posts, sessionLoaded, user, onRequireAuth, triggerAdvertisement]);
+  }, [loading, posts, updateActiveIndex]);
+
+  const handleFeedScroll = React.useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container || container.clientHeight <= 0 || posts.length === 0) return;
+    const rawIndex = Math.round(container.scrollTop / container.clientHeight);
+    const clampedIndex = Math.max(0, Math.min(posts.length - 1, rawIndex));
+    if (clampedIndex !== activeIndex) {
+      updateActiveIndex(clampedIndex);
+    }
+  }, [posts.length, activeIndex, updateActiveIndex]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -288,11 +295,10 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
         console.error("Erro ao chamar RPC get_posts_metadata, utilizando fallback local:", error);
         // Fallback se a RPC falhar por qualquer razão (garante resiliência)
         const authorIds = [...new Set(postsToFetch.map(p => p.user_id))];
-        const [reactionsRes, repostsRes, storiesRes, livesRes, commentsRes] = await Promise.all([
+        const [reactionsRes, repostsRes, storiesRes, commentsRes] = await Promise.all([
           supabase.from('reactions').select('post_id').in('post_id', postIds),
           supabase.from('reposts').select('post_id').in('post_id', postIds),
           supabase.from('stories').select('user_id').in('user_id', authorIds).gt('expires_at', new Date().toISOString()),
-          supabase.from('lives').select('id, host_id').in('host_id', authorIds).eq('status', 'active'),
           supabase.from('comments').select('post_id').in('post_id', postIds)
         ]);
 
@@ -306,8 +312,6 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
         commentsRes.data?.forEach(c => commentCounts[c.post_id] = (commentCounts[c.post_id] || 0) + 1);
 
         const usersWithStories: Set<string> = new Set(storiesRes.data?.map(s => s.user_id));
-        const usersLiveMap: Record<string, string> = {};
-        livesRes.data?.forEach(l => usersLiveMap[l.host_id] = l.id);
 
         let userLikes: Set<string> = new Set();
         let userFollows: Set<string> = new Set();
@@ -334,7 +338,6 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
             liked: userLikes.has(p.id),
             reposted: userReposts.has(p.id),
             hasStories: usersWithStories.has(p.user_id),
-            isLive: usersLiveMap[p.user_id] || null,
             isFollowing: userFollows.has(p.user_id),
             isOwnPost: currentUserId === p.user_id
           };
@@ -661,9 +664,13 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
     };
   }, [loading, posts, loadNextBatchOfVideos]);
 
-  const toggleMute = () => {
-    setIsMuted(!isMuted);
-  };
+  const toggleMute = React.useCallback(() => {
+    setIsMuted(prev => !prev);
+  }, []);
+
+  const forceMute = React.useCallback(() => {
+    setIsMuted(true);
+  }, []);
 
   if (loading) {
     return (
@@ -799,8 +806,8 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 relative">
-        <div ref={scrollContainerRef} className="feed-container h-full w-full no-scrollbar">
+      <div className="flex-1 min-h-0 relative flex flex-col">
+        <div ref={scrollContainerRef} onScroll={handleFeedScroll} className="feed-container h-full w-full no-scrollbar">
         {posts.slice(0, displayLimit).map((post, index) => {
           const isVisibleInDom = Math.abs(index - activeIndex) <= 1;
 
@@ -821,10 +828,11 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
                 onNavigateToProfile={onNavigateToProfile} 
                 isMuted={isMuted}
                 onToggleMute={toggleMute}
+                onForceMute={forceMute}
                 onRequireAuth={onRequireAuth}
                 onViewStories={onViewStories}
-                onJoinLive={onJoinLive}
                 isPaused={isPaused || showExternalUrl || showGameIntro}
+                isActive={index === activeIndex}
                 onDub={onDub}
                 onViewAudio={onViewAudio}
               />
