@@ -4,12 +4,13 @@ import AdminAnalytics from './Analytics';
 import AdminUsersManager from './UsersManager';
 import AdminModeration from './Moderation';
 import AdminPaymentsManager from './PaymentsManager';
+import AdminLiveRooms from './LiveRooms';
 import AdminSongsManager from './SongsManager';
 import AdminMonetization from './Monetization';
-import { Shield, Activity, LogOut, Users, ShieldAlert, DollarSign, Music, Award } from 'lucide-react';
+import { Shield, Activity, LogOut, Users, ShieldAlert, DollarSign, Radio, Music, Award } from 'lucide-react';
 
 export const AdminDashboard: React.FC = () => {
-  const [activeAdminTab, setActiveAdminTab] = useState<'analytics' | 'users' | 'moderation' | 'payments' | 'songs' | 'monetization'>('analytics');
+  const [activeAdminTab, setActiveAdminTab] = useState<'analytics' | 'users' | 'moderation' | 'payments' | 'lives' | 'songs' | 'monetization'>('analytics');
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -98,6 +99,17 @@ export const AdminDashboard: React.FC = () => {
               Gestão de Pagamentos
             </button>
             <button
+              onClick={() => setActiveAdminTab('lives')}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
+                activeAdminTab === 'lives'
+                  ? 'bg-amber-600 text-white shadow-md shadow-amber-600/20 font-bold'
+                  : 'text-zinc-400 hover:bg-zinc-800/60 hover:text-white'
+              }`}
+            >
+              <Radio className="w-4 h-4 shrink-0 animate-pulse text-amber-400" />
+              Gestão de Salas ao Vivo
+            </button>
+            <button
               onClick={() => setActiveAdminTab('songs')}
               className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all ${
                 activeAdminTab === 'songs'
@@ -133,6 +145,7 @@ export const AdminDashboard: React.FC = () => {
           {activeAdminTab === 'users' && <AdminUsersManager />}
           {activeAdminTab === 'moderation' && <AdminModeration />}
           {activeAdminTab === 'payments' && <AdminPaymentsManager />}
+          {activeAdminTab === 'lives' && <AdminLiveRooms />}
           {activeAdminTab === 'songs' && <AdminSongsManager />}
           {activeAdminTab === 'monetization' && <AdminMonetization />}
         </main>

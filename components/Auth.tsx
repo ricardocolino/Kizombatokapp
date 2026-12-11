@@ -121,6 +121,7 @@ const Auth: React.FC = () => {
           
           <div className="hidden md:flex items-center gap-6">
             <span className="text-xs font-semibold text-zinc-400 hover:text-white transition-colors duration-200 cursor-pointer">{t('Feeds', 'Reels')}</span>
+            <span className="text-xs font-semibold text-zinc-400 hover:text-white transition-colors duration-200 cursor-pointer">{t('Lives', 'Transmissões')}</span>
             <span className="text-xs font-semibold text-zinc-400 hover:text-white transition-colors duration-200 cursor-pointer">{t('SocialFi', 'Ganha Moedas')}</span>
           </div>
 
@@ -143,7 +144,7 @@ const Auth: React.FC = () => {
             </h1>
 
             <p className="text-zinc-400 text-sm sm:text-base leading-relaxed mb-8 max-w-lg">
-              {t('App Promo Hero Desc', 'O Angochat é a tua rede social dedicada para desfrutares de Reels fantásticos, partilhares momentos e o melhor sistema de Social-Fi. Conecta-te, partilha o teu talento e recebe apoio direto com total segurança.')}
+              {t('App Promo Hero Desc', 'O Angochat é a tua rede social dedicada para desfrutares de Reels fantásticos, lives estáveis sem quebras e o melhor sistema de Social-Fi. Conecta-te, partilha o teu talento e recebe apoio direto com total segurança.')}
             </p>
 
             {/* Premium CTA Panel */}
@@ -209,9 +210,9 @@ const Auth: React.FC = () => {
               <div className="w-9 h-9 rounded-xl bg-orange-950/50 border border-orange-900/30 flex items-center justify-center mb-3.5 text-orange-400">
                 <Flame size={16} />
               </div>
-              <h3 className="text-sm font-bold text-white mb-1">{t('Stories Feature Title', 'Stories & Áudio')}</h3>
+              <h3 className="text-sm font-bold text-white mb-1">{t('Lives Feature Title', 'Transmissões')}</h3>
               <p className="text-[11px] text-zinc-400 leading-normal">
-                {t('Stories Feature Desc', 'Partilha stories rápidos e cria vídeos com sons e dublagens da banda.')}
+                {t('Lives Feature Desc', 'Vê lives incríveis em tempo real com áudio sem latência.')}
               </p>
             </div>
 

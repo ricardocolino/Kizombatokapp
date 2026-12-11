@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { supabase } from '../supabaseClient';
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { fetchFile, toBlobURL } from '@ffmpeg/util';
-import { X, CheckCircle2, AlertCircle, Loader2, Zap, FlipVertical as Flip, Image as ImageIcon, Settings, ArrowUp, Music, ChevronLeft, ChevronRight, Type, RotateCw, Video, Camera, Film, ImagePlus } from 'lucide-react';
+import { X, CheckCircle2, AlertCircle, Loader2, Zap, FlipVertical as Flip, Image as ImageIcon, Settings, ArrowUp, Music, ChevronLeft, ChevronRight, Type, RotateCw, Video, Camera, Film, ImagePlus, Radio } from 'lucide-react';
 import { Capacitor } from '@capacitor/core';
 import { CameraPreview } from '@capacitor-community/camera-preview';
 import { uploadToR2 } from '../services/uploadService';
@@ -28,6 +28,7 @@ interface CreatePostProps {
     textOverlay?: string | null;
     rotation?: 0 | 90 | 180 | 270;
   }) => void;
+  onStartLive?: () => void;
   initialType?: 'post' | 'story';
   dubbingMp3Url?: string | null;
   dubbedFromId?: string | null;
@@ -35,7 +36,7 @@ interface CreatePostProps {
   isUploading?: boolean;
 }
 
-const CreatePost: React.FC<CreatePostProps> = ({ onCreated, onBackgroundUpload, initialType = 'post', dubbingMp3Url, dubbedFromId, onClearDubbing, isUploading }) => {
+const CreatePost: React.FC<CreatePostProps> = ({ onCreated, onBackgroundUpload, onStartLive, initialType = 'post', dubbingMp3Url, dubbedFromId, onClearDubbing, isUploading }) => {
   const { t } = useTranslation();
   const [content, setContent] = useState('');
   const [textOverlay, setTextOverlay] = useState('');
@@ -1707,6 +1708,16 @@ const CreatePost: React.FC<CreatePostProps> = ({ onCreated, onBackgroundUpload, 
                 <span className={`text-[8px] font-black uppercase shadow-sm ${
                   (uploadType === 'story' && isPhotoMode) ? 'text-purple-500' : 'text-white'
                 }`}>{t('Story Foto')}</span>
+              </button>
+
+              <button 
+                onClick={onStartLive}
+                className="flex flex-col items-center gap-1 group active:scale-90 transition-transform"
+              >
+                <div className="p-2.5 bg-black/30 backdrop-blur-md rounded-full border border-white/10 text-white hover:text-purple-400 hover:border-purple-400/50 transition-all">
+                  <Radio size={22} />
+                </div>
+                <span className="text-[8px] font-black uppercase text-white shadow-sm">{t('Live')}</span>
               </button>
             </div>
 

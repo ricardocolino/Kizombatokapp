@@ -122,24 +122,13 @@ const StoryViewer: React.FC<StoryViewerProps> = ({ userId, currentUser, allUserI
         hlsRef.current = hls;
         
         hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          video.play().catch(() => {
-            video.muted = true;
-            video.play().catch(() => {});
-          });
+          video.play().catch(() => {});
         });
       } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
         video.src = mediaUrl;
-        video.play().catch(() => {
-          video.muted = true;
-          video.play().catch(() => {});
-        });
       }
     } else {
       video.src = mediaUrl;
-      video.play().catch(() => {
-        video.muted = true;
-        video.play().catch(() => {});
-      });
     }
 
     return () => {
