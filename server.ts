@@ -23,9 +23,11 @@ const supabaseAdmin = createClient(
   process.env.SUPABASE_SERVICE_ROLE_KEY || ""
 );
 
-// Global request logger
+// Global request logger (skip noisy Vite/node_modules module asset requests)
 app.use((req, _res, next) => {
-  console.log(`>>> [GLOBAL LOG] ${req.method} ${req.url}`);
+  if (!req.url.startsWith('/node_modules/') && !req.url.startsWith('/@')) {
+    console.log(`>>> [GLOBAL LOG] ${req.method} ${req.url}`);
+  }
   next();
 });
 
