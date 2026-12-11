@@ -188,57 +188,66 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
     }
   }, []);
 
-  // Intersection Observer to track active post index
+  // Sync activeIndex via IntersectionObserver (root = scrollContainer) + scroll position fallback
+  const updateActiveIndex = React.useCallback((index: number) => {
+    setActiveIndex(prev => (prev === index ? prev : index));
+
+    if (lastViewedIndexRef.current !== index) {
+      lastViewedIndexRef.current = index;
+      videoScrollCountRef.current += 1;
+      console.log(`>>> [InAppBrowser] Vídeo visto: ${videoScrollCountRef.current}/10`);
+      if (videoScrollCountRef.current >= 10) {
+        videoScrollCountRef.current = 0;
+        console.log(">>> [InAppBrowser] Atingiu 10 vídeos! Disparando publicidade...");
+        triggerAdvertisement();
+      }
+    }
+
+    if (sessionLoaded && !user) {
+      viewedIndices.current.add(index);
+      if (viewedIndices.current.size > 3 && onRequireAuth) {
+        onRequireAuth();
+      }
+    }
+  }, [sessionLoaded, user, onRequireAuth, triggerAdvertisement]);
+
   useEffect(() => {
+    if (loading || posts.length === 0 || !scrollContainerRef.current) return;
+
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting && entry.intersectionRatio >= 0.6) {
             const index = Number(entry.target.getAttribute('data-index'));
             if (!isNaN(index)) {
-              setActiveIndex(index);
-              // A cada 10 vídeos, apresentar a publicidade
-              if (lastViewedIndexRef.current !== index) {
-                lastViewedIndexRef.current = index;
-                videoScrollCountRef.current += 1;
-                console.log(`>>> [InAppBrowser] Vídeo visto: ${videoScrollCountRef.current}/10`);
-                if (videoScrollCountRef.current >= 10) {
-                  videoScrollCountRef.current = 0;
-                  console.log(">>> [InAppBrowser] Atingiu 10 vídeos! Disparando publicidade...");
-                  triggerAdvertisement();
-                }
-              }
-
-              // Se o usuário não tiver logado depois de 3 vídeos ir a página de login automaticamente
-              if (sessionLoaded && !user) {
-                viewedIndices.current.add(index);
-                if (viewedIndices.current.size > 3) {
-                  if (onRequireAuth) {
-                    onRequireAuth();
-                    return;
-                  }
-                }
-              }
+              updateActiveIndex(index);
             }
           }
         });
       },
-      { 
-        threshold: 0.6 
+      {
+        root: scrollContainerRef.current,
+        threshold: 0.6
       }
     );
 
-    // Observe all post items - using a short delay to ensure DOM is ready
-    const timer = setTimeout(() => {
-      const items = document.querySelectorAll('.feed-item[data-index]');
-      items.forEach(item => observer.observe(item));
-    }, 1000);
+    const items = scrollContainerRef.current.querySelectorAll('.feed-item[data-index]');
+    items.forEach(item => observer.observe(item));
 
     return () => {
       observer.disconnect();
-      clearTimeout(timer);
     };
-  }, [posts, sessionLoaded, user, onRequireAuth, triggerAdvertisement]);
+  }, [loading, posts, updateActiveIndex]);
+
+  const handleFeedScroll = React.useCallback(() => {
+    const container = scrollContainerRef.current;
+    if (!container || container.clientHeight <= 0 || posts.length === 0) return;
+    const rawIndex = Math.round(container.scrollTop / container.clientHeight);
+    const clampedIndex = Math.max(0, Math.min(posts.length - 1, rawIndex));
+    if (clampedIndex !== activeIndex) {
+      updateActiveIndex(clampedIndex);
+    }
+  }, [posts.length, activeIndex, updateActiveIndex]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -797,8 +806,8 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
         </button>
       </div>
 
-      <div className="flex-1 min-h-0 relative">
-        <div ref={scrollContainerRef} className="feed-container h-full w-full no-scrollbar">
+      <div className="flex-1 min-h-0 relative flex flex-col">
+        <div ref={scrollContainerRef} onScroll={handleFeedScroll} className="feed-container h-full w-full no-scrollbar">
         {posts.slice(0, displayLimit).map((post, index) => {
           const isVisibleInDom = Math.abs(index - activeIndex) <= 1;
 
@@ -823,6 +832,7 @@ const Feed: React.FC<FeedProps> = ({ onNavigateToProfile, onRequireAuth, onViewS
                 onRequireAuth={onRequireAuth}
                 onViewStories={onViewStories}
                 isPaused={isPaused || showExternalUrl || showGameIntro}
+                isActive={index === activeIndex}
                 onDub={onDub}
                 onViewAudio={onViewAudio}
               />

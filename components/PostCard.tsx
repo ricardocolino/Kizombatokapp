@@ -23,6 +23,7 @@ interface PostCardProps {
   onRequireAuth?: () => void;
   onViewStories?: (userId: string, allUserIds?: string[]) => void;
   isPaused?: boolean;
+  isActive?: boolean;
   onDub?: (mp3Url: string, originalPostId: string) => void;
   onViewAudio?: (audioPostId: string) => void;
 }
@@ -45,6 +46,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
   onRequireAuth,
   onViewStories,
   isPaused,
+  isActive,
   onDub,
   onViewAudio
 }) {
@@ -90,22 +92,22 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
     }
   };
 
-  const [isNearScreen, setIsNearScreen] = useState(false);
-  const [isFullyVisible, setIsFullyVisible] = useState(false);
-  const isFullyVisibleRef = useRef(false);
+  const [isFullyVisible, setIsFullyVisible] = useState(!!isActive);
+  const effectiveActive = isActive !== undefined ? isActive : isFullyVisible;
+  const isFullyVisibleRef = useRef(effectiveActive);
   const isPausedRef = useRef(!!isPaused);
   const isMutedRef = useRef(isMuted);
+  const isManuallyPausedRef = useRef(false);
+
+  isFullyVisibleRef.current = effectiveActive;
+  isPausedRef.current = !!isPaused;
+  isMutedRef.current = isMuted;
+  isManuallyPausedRef.current = isManuallyPaused;
 
   useEffect(() => {
-    isFullyVisibleRef.current = isFullyVisible;
-  }, [isFullyVisible]);
-
-  useEffect(() => {
-    isPausedRef.current = !!isPaused;
-  }, [isPaused]);
-
-  useEffect(() => {
-    isMutedRef.current = isMuted;
+    if (videoRef.current) {
+      videoRef.current.muted = isMuted;
+    }
   }, [isMuted]);
 
   const formatPublishedTime = (dateStr: string) => {
@@ -354,7 +356,9 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
     setVideoError(false);
     setAutoplayBlocked(false);
     setIsPlaying(false);
-    
+    setIsManuallyPaused(false);
+    isManuallyPausedRef.current = false;
+
     const video = videoRef.current;
     if (!video) return;
 
@@ -366,8 +370,8 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
       hlsRef.current = null;
     }
 
-    if (optimizedUrl && isNearScreen) {
-      setIsLoading(true);
+    if (optimizedUrl) {
+      setIsLoading(mediaType === 'video');
       if (optimizedUrl.toLowerCase().includes('.m3u8')) {
         if (Hls.isSupported()) {
           const hls = new Hls({
@@ -377,7 +381,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
           hls.loadSource(optimizedUrl);
           hls.attachMedia(video);
           hlsRef.current = hls;
-          
+
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
             setIsLoading(false);
             setTimeout(() => {
@@ -388,12 +392,12 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
               } catch (err) {
                 console.warn("Could not restore HLS currentTime:", err);
               }
-              if (isFullyVisibleRef.current && !isPausedRef.current) {
+              if (isFullyVisibleRef.current && !isPausedRef.current && !isManuallyPausedRef.current) {
                 handlePlay();
               }
-            }, 50);
+            }, 30);
           });
-          
+
           hls.on(Hls.Events.ERROR, (_event, data) => {
             if (data.fatal) {
               switch (data.type) {
@@ -412,57 +416,73 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             }
           });
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-          video.src = optimizedUrl;
-          const onNativeMetadata = () => {
+          if (video.getAttribute('src') !== optimizedUrl) {
+            video.src = optimizedUrl;
+            video.load();
+          }
+          const onNativeReady = () => {
             setIsLoading(false);
-            setTimeout(() => {
-              try {
-                if (previousTime > 0 && videoRef.current) {
-                  videoRef.current.currentTime = previousTime;
-                }
-              } catch (err) {
-                console.warn("Could not restore HLS native currentTime:", err);
-              }
-              if (isFullyVisibleRef.current && !isPausedRef.current) {
-                handlePlay();
-              }
-            }, 50);
-            video.removeEventListener('loadedmetadata', onNativeMetadata);
-          };
-          video.addEventListener('loadedmetadata', onNativeMetadata);
-          video.load();
-        }
-      } else {
-        // MP4 or audio
-        video.src = optimizedUrl;
-        
-        const onMetadata = () => {
-          setIsLoading(false);
-          setTimeout(() => {
             try {
               if (previousTime > 0 && videoRef.current) {
                 videoRef.current.currentTime = previousTime;
               }
             } catch (err) {
-              console.warn("Could not restore MP4 currentTime:", err);
+              console.warn("Could not restore HLS native currentTime:", err);
             }
-            if (isFullyVisibleRef.current && !isPausedRef.current) {
+            if (isFullyVisibleRef.current && !isPausedRef.current && !isManuallyPausedRef.current) {
               handlePlay();
             }
-          }, 50);
-          video.removeEventListener('loadedmetadata', onMetadata);
+            video.removeEventListener('loadedmetadata', onNativeReady);
+            video.removeEventListener('canplay', onNativeReady);
+          };
+          video.addEventListener('loadedmetadata', onNativeReady);
+          video.addEventListener('canplay', onNativeReady);
+          return () => {
+            video.removeEventListener('loadedmetadata', onNativeReady);
+            video.removeEventListener('canplay', onNativeReady);
+          };
+        }
+      } else {
+        // MP4 or audio
+        if (video.getAttribute('src') !== optimizedUrl) {
+          video.src = optimizedUrl;
+          video.load();
+        }
+
+        const onReady = () => {
+          setIsLoading(false);
+          try {
+            if (previousTime > 0 && videoRef.current) {
+              videoRef.current.currentTime = previousTime;
+            }
+          } catch (err) {
+            console.warn("Could not restore MP4 currentTime:", err);
+          }
+          if (isFullyVisibleRef.current && !isPausedRef.current && !isManuallyPausedRef.current) {
+            handlePlay();
+          }
+          video.removeEventListener('loadedmetadata', onReady);
+          video.removeEventListener('canplay', onReady);
         };
-        video.addEventListener('loadedmetadata', onMetadata);
-        video.load();
+
+        if (video.readyState >= 1) {
+          onReady();
+        } else {
+          video.addEventListener('loadedmetadata', onReady);
+          video.addEventListener('canplay', onReady);
+        }
 
         return () => {
-          video.removeEventListener('loadedmetadata', onMetadata);
+          video.removeEventListener('loadedmetadata', onReady);
+          video.removeEventListener('canplay', onReady);
         };
       }
     } else {
       setIsLoading(false);
-      video.removeAttribute('src');
-      video.load();
+      if (video.hasAttribute('src')) {
+        video.removeAttribute('src');
+        video.load();
+      }
     }
 
     return () => {
@@ -472,7 +492,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [optimizedUrl, isNearScreen]);
+  }, [optimizedUrl]);
 
   useEffect(() => {
     // Mostrar a UI com um pequeno delay para dar prioridade ao vídeo
@@ -527,20 +547,15 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
       clearTimeout(playTimeoutRef.current);
       playTimeoutRef.current = null;
     }
-    if (videoRef.current) {
+    if (videoRef.current && !videoRef.current.paused) {
       videoRef.current.pause();
-      // Optimization: if not near screen anymore, release resources
-      if (!isNearScreen) {
-        videoRef.current.src = "";
-        videoRef.current.load();
-      }
     }
     setIsPlaying(false);
     if (viewTimeoutRef.current) {
       clearTimeout(viewTimeoutRef.current);
       viewTimeoutRef.current = null;
     }
-  }, [isNearScreen]);
+  }, []);
 
   const incrementView = React.useCallback(async () => {
     if (viewCountedRef.current) return;
@@ -571,114 +586,139 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
 
     if (videoError) {
       setVideoError(false);
+      if (video.getAttribute('src') !== optimizedUrl) {
+        video.src = optimizedUrl;
+      }
       video.load();
     }
 
-    if (video.paused) {
-      video.muted = isMutedRef.current;
-      const playPromise = video.play();
-      if (playPromise !== undefined) {
-        playPromise.then(() => {
-          setIsPlaying(true);
-          setIsManuallyPaused(false);
-          setAutoplayBlocked(false);
-          setIsLoading(false);
-          // Deferir o incremento de views para não competir com a reprodução inicial
-          if (!viewCountedRef.current && !viewTimeoutRef.current) {
-            viewTimeoutRef.current = setTimeout(() => {
-              incrementView();
-              viewTimeoutRef.current = null;
-            }, 2000);
-          }
-        }).catch((err) => {
-          if (err.name === 'AbortError') return;
-
-          // Se o navegador bloqueou autoplay com som, tentar automaticamente no mudo
-          if (err.name === 'NotAllowedError' && !video.muted) {
-            video.muted = true;
-            if (onForceMute) {
-              onForceMute();
-            } else if (!isMutedRef.current) {
-              onToggleMute();
-            }
-            video.play().then(() => {
-              setIsPlaying(true);
-              setIsManuallyPaused(false);
-              setAutoplayBlocked(false);
-              setIsLoading(false);
-              if (!viewCountedRef.current && !viewTimeoutRef.current) {
-                viewTimeoutRef.current = setTimeout(() => {
-                  incrementView();
-                  viewTimeoutRef.current = null;
-                }, 2000);
-              }
-            }).catch(() => {
-              setIsPlaying(false);
-              setIsLoading(false);
-              setAutoplayBlocked(true);
-            });
-            return;
-          }
-
-          if (err.name === 'NotAllowedError') {
-            setAutoplayBlocked(true);
-            setIsLoading(false);
-          } else {
-            console.error("Playback failed:", err);
-          }
-          setIsPlaying(false);
-        });
+    if (!video.paused && !video.ended) {
+      if (video.readyState >= 2) {
+        setIsPlaying(true);
+        setIsLoading(false);
       }
+      return;
+    }
+
+    video.muted = isMutedRef.current;
+    const playPromise = video.play();
+    if (playPromise !== undefined) {
+      playPromise.then(() => {
+        setIsPlaying(true);
+        setIsManuallyPaused(false);
+        setAutoplayBlocked(false);
+        setIsLoading(false);
+        // Deferir o incremento de views para não competir com a reprodução inicial
+        if (!viewCountedRef.current && !viewTimeoutRef.current) {
+          viewTimeoutRef.current = setTimeout(() => {
+            incrementView();
+            viewTimeoutRef.current = null;
+          }, 2000);
+        }
+      }).catch((err) => {
+        if (err.name === 'AbortError') return;
+
+        // Se o navegador bloqueou autoplay com som, tentar automaticamente no mudo
+        if (err.name === 'NotAllowedError' && !video.muted) {
+          video.muted = true;
+          if (onForceMute) {
+            onForceMute();
+          } else if (!isMutedRef.current) {
+            onToggleMute();
+          }
+          video.play().then(() => {
+            setIsPlaying(true);
+            setIsManuallyPaused(false);
+            setAutoplayBlocked(false);
+            setIsLoading(false);
+            if (!viewCountedRef.current && !viewTimeoutRef.current) {
+              viewTimeoutRef.current = setTimeout(() => {
+                incrementView();
+                viewTimeoutRef.current = null;
+              }, 2000);
+            }
+          }).catch(() => {
+            setIsPlaying(false);
+            setIsLoading(false);
+            setAutoplayBlocked(true);
+          });
+          return;
+        }
+
+        if (err.name === 'NotAllowedError') {
+          setAutoplayBlocked(true);
+          setIsLoading(false);
+        } else {
+          console.error("Playback failed:", err);
+        }
+        setIsPlaying(false);
+      });
     }
   }, [optimizedUrl, videoError, incrementView, onForceMute, onToggleMute]);
 
+  // Deterministic playback controlled by active index from Feed
   useEffect(() => {
-    // Observer for "Near Screen" (Preloading)
-    const nearObserver = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          setIsNearScreen(entry.isIntersecting);
-        });
-      },
-      { rootMargin: '400px' } // Preload when 400px away
-    );
+    if (isActive === undefined) return;
+    if (isActive && !isPaused) {
+      if (!isManuallyPausedRef.current) {
+        if (playTimeoutRef.current) clearTimeout(playTimeoutRef.current);
+        playTimeoutRef.current = setTimeout(() => {
+          handlePlay();
+          playTimeoutRef.current = null;
+        }, 30);
+      }
+    } else {
+      handlePause();
+      if (!isActive) {
+        setIsManuallyPaused(false);
+      }
+    }
+    return () => {
+      if (playTimeoutRef.current) {
+        clearTimeout(playTimeoutRef.current);
+        playTimeoutRef.current = null;
+      }
+    };
+  }, [isActive, isPaused, handlePlay, handlePause]);
 
-    // Observer for "Visibility" (Playing)
+  // Fallback IntersectionObserver when isActive is not provided
+  useEffect(() => {
+    if (isActive !== undefined) return;
+
+    const rootEl = containerRef.current?.closest('.feed-container') || null;
     observerRef.current = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           const visible = entry.isIntersecting && entry.intersectionRatio >= 0.6;
           setIsFullyVisible(visible);
-          
-          if (visible && !isPaused) {
-            // Debounce playback more aggressively during fast scrolls
+
+          if (visible && !isPausedRef.current) {
             if (playTimeoutRef.current) clearTimeout(playTimeoutRef.current);
             playTimeoutRef.current = setTimeout(() => {
               handlePlay();
               playTimeoutRef.current = null;
-            }, 50); // 50ms delay to confirm user stopped scrolling
+            }, 50);
           } else {
             handlePause();
           }
         });
       },
-      { 
+      {
+        root: rootEl,
         threshold: [0, 0.6, 0.7, 1.0],
-        rootMargin: '0px' 
+        rootMargin: '0px'
       }
     );
 
     if (containerRef.current) {
-      nearObserver.observe(containerRef.current);
       observerRef.current.observe(containerRef.current);
     }
 
     return () => {
-      nearObserver.disconnect();
       observerRef.current?.disconnect();
       if (playTimeoutRef.current) clearTimeout(playTimeoutRef.current);
     };
-  }, [handlePlay, handlePause, isPaused]);
+  }, [isActive, handlePlay, handlePause]);
 
   useEffect(() => {
     if (isPaused) {
@@ -1242,15 +1282,16 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
       if (mediaType !== 'video' && !optimizedUrl) {
         // Se for post simples sem som, não há ação de reprodução
         clickTimeoutRef.current = null;
+      } else if (!isPlaying) {
+        // Start playback synchronously on user gesture so mobile/Safari allows playback
+        setIsManuallyPaused(false);
+        isManuallyPausedRef.current = false;
+        handlePlay();
+        clickTimeoutRef.current = null;
       } else {
         clickTimeoutRef.current = setTimeout(() => {
-          if (isPlaying) {
-            handlePause();
-            setIsManuallyPaused(true);
-          } else {
-            handlePlay();
-            setIsManuallyPaused(false);
-          }
+          handlePause();
+          setIsManuallyPaused(true);
           clickTimeoutRef.current = null;
         }, DOUBLE_PRESS_DELAY);
       }
@@ -1366,28 +1407,34 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             </div>
           )}
 
-          {isNearScreen && (
-            <video
-              ref={videoRef}
-              className={mediaType === 'video' ? `w-full h-full bg-black transition-all duration-300 ${showComments ? 'object-contain' : 'object-cover'} contrast-[1.05] saturate-[1.12] brightness-[1.02]` : "absolute pointer-events-none opacity-0 w-1 h-1"}
-              style={mediaType === 'video' ? { 
-                filter: post.filter ? post.filter.split('|')[0] : undefined,
-                opacity: 1,
-                transform: 'translate3d(0,0,0)',
-                WebkitBackfaceVisibility: 'hidden',
-                backfaceVisibility: 'hidden',
-              } : {}}
-              loop
-              muted={isMuted}
-              playsInline
-              preload={isNearScreen ? "auto" : "metadata"}
-              disablePictureInPicture
-              disableRemotePlayback
-              onTimeUpdate={() => {
-                if (videoRef.current && !isScrubbing) {
+          <video
+            ref={videoRef}
+            className={mediaType === 'video' ? `w-full h-full bg-black transition-all duration-300 ${showComments ? 'object-contain' : 'object-cover'} contrast-[1.05] saturate-[1.12] brightness-[1.02]` : "absolute pointer-events-none opacity-0 w-1 h-1"}
+            style={mediaType === 'video' ? { 
+              filter: post.filter ? post.filter.split('|')[0] : undefined,
+              opacity: 1,
+              transform: 'translate3d(0,0,0)',
+              WebkitBackfaceVisibility: 'hidden',
+              backfaceVisibility: 'hidden',
+            } : {}}
+            loop
+            muted={isMuted}
+            playsInline
+            preload="auto"
+            disablePictureInPicture
+            disableRemotePlayback
+            onTimeUpdate={() => {
+              if (videoRef.current) {
+                if (!isScrubbing) {
                   setCurrentTime(videoRef.current.currentTime);
                 }
-              }}
+                if (!videoRef.current.paused && !isPlaying) {
+                  setIsPlaying(true);
+                  setIsLoading(false);
+                  setAutoplayBlocked(false);
+                }
+              }
+            }}
             onLoadedMetadata={() => {
               if (videoRef.current) {
                 setDuration(videoRef.current.duration);
@@ -1397,7 +1444,9 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
               setIsLoading(false);
             }}
             onLoadStart={() => {
-              if (mediaType === 'video') setIsLoading(true);
+              if (mediaType === 'video' && videoRef.current && videoRef.current.readyState < 2) {
+                setIsLoading(true);
+              }
             }}
             onWaiting={() => {
               if (mediaType === 'video') setIsLoading(true);
@@ -1412,7 +1461,7 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
               setIsLoading(false);
             }}
             onError={(e) => {
-              if (optimizedUrl && isNearScreen && mediaType === 'video') {
+              if (optimizedUrl && mediaType === 'video') {
                 console.error("Playback failed for URL:", optimizedUrl, e);
                 setVideoError(true);
                 setIsLoading(false);
@@ -1420,7 +1469,6 @@ const PostCard: React.FC<PostCardProps> = React.memo(function PostCard({
             }}
             poster={post.thumbnail_url ? parseMediaUrl(post.thumbnail_url) : undefined}
           />
-          )}
 
           {/* Placeholder/Poster for videos when not near or loading */}
           {post.thumbnail_url && mediaType === 'video' && (
